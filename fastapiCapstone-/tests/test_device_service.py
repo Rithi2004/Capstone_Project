@@ -1,7 +1,8 @@
 import pytest
 
+from app.db.database import get_session
 from app.models import DeviceCreate
-from app.repositories.device_repository import InMemoryDeviceRepository
+from app.repositories.sqlalchemy_device_repository import SQLAlchemyDeviceRepository
 from app.services.device_service import (
     DeviceAlreadyExistsError,
     DeviceNotFoundError,
@@ -10,9 +11,15 @@ from app.services.device_service import (
 
 
 @pytest.fixture
-def service_and_repository() -> tuple[DeviceService, InMemoryDeviceRepository]:
-    repository = InMemoryDeviceRepository()
-    return DeviceService(repository), repository
+def service_and_repository(sql_session_factory):
+    session_generator = get_session()
+    session = next(session_generator)
+    repository = SQLAlchemyDeviceRepository(session)
+    yield DeviceService(repository), repository
+    try:
+        next(session_generator)
+    except StopIteration:
+        pass
 
 
 def make_device(device_id: str = "router-01", status: str = "online") -> DeviceCreate:

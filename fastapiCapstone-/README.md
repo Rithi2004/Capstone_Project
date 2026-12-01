@@ -1,8 +1,8 @@
 # Device API
 
-A small modular FastAPI service for registering and managing network devices. Routes handle HTTP requests, the service layer applies device rules, the repository keeps data in memory, and the events module creates alerts when a device goes offline.
+A small modular FastAPI service for registering and managing network devices. Routes handle HTTP requests, the service layer applies device rules, the SQLAlchemy repository persists data in SQLite, and the events module creates alerts when a device goes offline.
 
-Device and alert data is stored only in process memory and shared across requests while the application is running. Restarting the server clears all registered devices and alerts; no database or persistent storage is used.
+Device and alert data is stored in `netpulse.db`. Restarting the server does not delete existing devices or alerts.
 
 ## Setup
 
@@ -19,10 +19,12 @@ python -m pip install -r requirements.txt
 Start the development server from the project root:
 
 ```bash
-uvicorn app.main:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
 Open [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) for the interactive Swagger UI. The generated OpenAPI document is at [http://127.0.0.1:8000/openapi.json](http://127.0.0.1:8000/openapi.json).
+
+Uvicorn is the ASGI server, while `app.main:app` is the FastAPI ASGI application. ASGI supports async endpoints, such as the simulated `/devices/{device_id}/probe` route. Synchronous SQLAlchemy lookups are small-lab SQLite operations and should use `def` routes so FastAPI runs them in a worker thread rather than blocking the async event loop. This differs from the older synchronous WSGI interface, where one request/call is handled through a synchronous application callable and HTTP server adapter.
 
 Run the standalone asynchronous probe timing demo from the project root (no database or API server required):
 
