@@ -1,6 +1,7 @@
 import pytest
 
 from app.db.database import get_session
+from app.logging_config import configure_logging
 from app.models import DeviceCreate
 from app.repositories.sqlalchemy_device_repository import SQLAlchemyDeviceRepository
 from app.services.device_service import (
@@ -12,6 +13,7 @@ from app.services.device_service import (
 
 @pytest.fixture
 def service_and_repository(sql_session_factory):
+    configure_logging()
     session_generator = get_session()
     session = next(session_generator)
     repository = SQLAlchemyDeviceRepository(session)
@@ -32,7 +34,7 @@ def make_device(device_id: str = "router-01", status: str = "online") -> DeviceC
     )
 
 
-def test_registration(service_and_repository) -> None:
+def test_registration(service_and_repository, caplog) -> None:
     service, _ = service_and_repository
 
     device = service.register(make_device())
@@ -41,6 +43,7 @@ def test_registration(service_and_repository) -> None:
     assert device.status == "online"
     assert service.get("router-01") == device
     assert service.list() == [device]
+    assert "device_registered device_id=router-01" in caplog.text
 
 
 def test_empty_device_summary(service_and_repository) -> None:
@@ -92,11 +95,12 @@ def test_duplicate_registration_raises_device_already_exists(service_and_reposit
         service.register(make_device())
 
 
-def test_get_missing_device_raises_device_not_found(service_and_repository) -> None:
+def test_get_missing_device_raises_device_not_found(service_and_repository, caplog) -> None:
     service, _ = service_and_repository
 
     with pytest.raises(DeviceNotFoundError):
         service.get("missing-device")
+    assert "unknown_device_requested device_id=missing-device" in caplog.text
 
 
 def test_updating_missing_device_raises_device_not_found(service_and_repository) -> None:
