@@ -17,9 +17,17 @@ def test_sensitive_field_is_redacted_and_safe_field_is_preserved() -> None:
 	test_logger.propagate = False
 	test_logger.setLevel(logging.INFO)
 
-	logger.info("redaction_test", token="DEMO-DO-NOT-USE", device_id="RTRTEST")
+	logger.info(
+		"redaction_test",
+		Token="DEMO-DO-NOT-USE",
+		device_id="RTRTEST",
+		nested={"API_KEY": "DEMO-NESTED-KEY"},
+		items=[{"password": "DEMO-PASSWORD"}],
+	)
 
 	event = json.loads(stream.getvalue().strip())
-	assert event["token"] == "***"
+	assert event["Token"] == "***"
 	assert event["device_id"] == "RTRTEST"
+	assert event["nested"]["API_KEY"] == "***"
+	assert event["items"][0]["password"] == "***"
 	test_logger.handlers = []

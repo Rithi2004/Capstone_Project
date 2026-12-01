@@ -7,11 +7,21 @@ _CONFIGURED = False
 _SENSITIVE_FIELDS = {"password", "token", "api_key", "authorization", "secret"}
 
 
+def _redact_sensitive_value(value):
+	if isinstance(value, dict):
+		return {
+			key: ("***" if isinstance(key, str) and key.lower() in _SENSITIVE_FIELDS else _redact_sensitive_value(nested_value))
+			for key, nested_value in value.items()
+		}
+	if isinstance(value, list):
+		return [_redact_sensitive_value(item) for item in value]
+	if isinstance(value, tuple):
+		return tuple(_redact_sensitive_value(item) for item in value)
+	return value
+
+
 def redact_sensitive_fields(logger, method_name, event_dict):
-	for key, value in list(event_dict.items()):
-		if key.lower() in _SENSITIVE_FIELDS:
-			event_dict[key] = "***"
-	return event_dict
+	return _redact_sensitive_value(event_dict)
 
 
 def configure_logging() -> None:
