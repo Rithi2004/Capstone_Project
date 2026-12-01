@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from app.db.database import get_session
@@ -43,7 +45,11 @@ def test_registration(service_and_repository, caplog) -> None:
     assert device.status == "online"
     assert service.get("router-01") == device
     assert service.list() == [device]
-    assert "device_registered device_id=router-01" in caplog.text
+    event = json.loads(caplog.messages[-1])
+    assert event["event"] == "device_registered"
+    assert event["level"] == "info"
+    assert event["device_id"] == "router-01"
+    assert "timestamp" in event
 
 
 def test_empty_device_summary(service_and_repository) -> None:
@@ -98,9 +104,10 @@ def test_duplicate_registration_raises_device_already_exists(service_and_reposit
 def test_get_missing_device_raises_device_not_found(service_and_repository, caplog) -> None:
     service, _ = service_and_repository
 
-    with pytest.raises(DeviceNotFoundError):
+    with pytest.raises(DeviceNotFoundError) as error:
         service.get("missing-device")
-    assert "unknown_device_requested device_id=missing-device" in caplog.text
+    assert error.value.device_id == "missing-device"
+    assert caplog.messages == []
 
 
 def test_updating_missing_device_raises_device_not_found(service_and_repository) -> None:
